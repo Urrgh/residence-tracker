@@ -136,7 +136,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 <p class="small mute" style="margin:0">Trips are saved to one file in your private GitHub repository. Enter the same details on both phones. The token stays on this phone only.</p>
 <label class="small">Data repository (account/name)<input id="gRepo" placeholder="Urrgh/residence-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
 <label class="small">Access token<input id="gTok" type="password" placeholder="github_pat_…" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
-<div class="acts"><button class="pri" data-act="ghSave">Save and sync</button><button data-act="ghOff">Turn sync off on this phone</button></div>
+<div class="acts"><button class="pri" data-act="ghSave">Save and sync</button><button data-act="ghOff">Turn sync off on this phone</button><button data-act="ghTest">Test connection</button></div>
+<pre id="gTest" class="small" style="margin:0;white-space:pre-wrap"></pre>
 <p id="gMsg" class="small v" style="margin:0"></p></section>
 <section><h3>Names</h3><label class="small">EU passport holder<input id="nH" maxlength="30"></label><label class="small">Non-EU passport holder (Schengen 90/180 applies)<input id="nG" maxlength="30"></label></section>
 <section><h3>Backup</h3>
@@ -339,6 +340,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(act==='saveNext')saveForm(true);
  if(act==='sync')sync(true);
  if(act==='ghSave'){gh.repo=($('gRepo').value.trim()||$('gRepo').placeholder).replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');const tk=$('gTok').value.trim();if(tk)gh.token=tk.replace(/[^\x21-\x7e]/g,'');saveGh();sync(true)}
+ if(act==='ghTest')(async()=>{const o=$('gTest'),L=[];const line=t=>{L.push(t);o.textContent=L.join('\n')};line('Testing…');L.length=0;
+  const tk=String(gh.token||'').replace(/[^\x21-\x7e]/g,''),repo=gh.repo||'(none)';
+  line('Browser: '+(navigator.userAgent.match(/(SamsungBrowser|Brave|Firefox|EdgA|OPR|Chrome)\/[\d.]+/)||['unknown'])[0]);
+  line('Repository: '+repo+' · token: '+(tk?tk.slice(0,11)+'… ('+tk.length+' chars)':'none'));
+  const t=async(name,url,opt)=>{try{const r=await fetch(url,opt);line(name+': OK, GitHub replied '+r.status)}catch(e){line(name+': BLOCKED ('+e.message+')')}};
+  await t('1 Plain request','https://api.github.com/zen?x='+Date.now());
+  await t('2 With a dummy token','https://api.github.com/zen?x='+Date.now(),{headers:{Authorization:'Bearer test'}});
+  await t('3 With your token, account','https://api.github.com/user?x='+Date.now(),{headers:{Authorization:'Bearer '+tk}});
+  await t('4 With your token, repository','https://api.github.com/repos/'+repo+'?x='+Date.now(),{headers:{Authorization:'Bearer '+tk}});
+  line('Done. Copy all of this to Claude.')})();
  if(act==='ghOff'){gh={};saveGh();$('gRepo').value='';$('gTok').value='';setSync('Sync is off on this phone')}
  if(act==='new')openForm(null);if(act==='newJ')openForm(null,1);
  if(act==='cancel')closeForm();
