@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Residence Day Tracker</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#7b1e2b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Residence days">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact — a working ledger for an adviser-grade day count
+IDEA: the stamp page of a passport, read by a tax accountant
+PICTURE: a year of days, each square coloured by where you slept
+COLOUR/TYPE: passport burgundy strip on white; country colours carry meaning; Archivo + Inter
+LAYOUT: strip, person switch, three verdict cards, year grid, trips, settings, rules */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111318);--ink:light-dark(#17181c,#ecebe8);--mute:light-dark(#5d6069,#a2a5ad);--line:light-dark(#e3e1dc,#2b2e36);--panel:light-dark(#f6f5f2,#1a1d23);--brand:#7b1e2b;--acc:light-dark(#1f4fd8,#8aa6ff);--ok:light-dark(#17744b,#4cc38a);--warn:light-dark(#9a4d00,#f0a04b);--bad:light-dark(#c4161c,#ff6b6b);--gb:#c8102e;--it:#1b8a4a;--sc:#2f5bd3;--ot:#9a9ca3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+.band{padding:clamp(20px,4vw,44px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button.pri{background:var(--brand);color:#fff;border-color:var(--brand)}
+select,input,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mute{color:var(--mute)}.small{font-size:13px}.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{background:var(--brand);color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(28px,5vw,44px);font-weight:800}.top p{margin:6px 0 0;opacity:.88;max-width:62ch}
+.seg{display:flex;gap:4px;background:rgba(255,255,255,.15);padding:4px;border-radius:12px}
+.seg button{border:0;background:transparent;color:#fff}.seg button[aria-pressed=true]{background:#fff;color:var(--brand);font-weight:600}
+nav.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);padding:0 max(5vw,16px);position:sticky;top:0;background:var(--bg);z-index:5}
+nav.tabs button{border:0;border-radius:0;border-bottom:3px solid transparent;background:none;flex:none}
+nav.tabs button[aria-selected=true]{border-color:var(--brand);font-weight:600}
+</style>
+<header class="band top"><div class="wrap"><div><h1>Residence day tracker</h1><p>UK statutory residence test, Italy’s 183 days and Schengen 90/180, counted from your trips. Trips are kept on this phone and, once sync is set up, shared through your own private GitHub repository.</p></div><div class="seg" id="who"></div></div></header>
+<nav class="tabs" id="tabs" role="tablist"><button data-t="ov">Overview</button><button data-t="tr">Trips</button><button data-t="rp">Report</button><button data-t="se">Settings &amp; backup</button><button data-t="ru">Rules used</button><button data-act="sync" id="syncS" style="margin-left:auto;font-size:14px;color:var(--mute)">Sync</button></nav>
+
+<style>
+.note{background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+.card{background:var(--panel);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card h3{font-size:19px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.card h3 select{width:auto;min-height:36px;padding:4px 8px;font-size:15px}
+.big{font:800 clamp(40px,9vw,56px)/1 Archivo,Inter,sans-serif;font-variant-numeric:tabular-nums}.big small{font-size:18px;color:var(--mute);font-weight:600}
+.v{font-weight:600}.v.ok{color:var(--ok)}.v.warn{color:var(--warn)}.v.bad{color:var(--bad)}
+.bar{height:10px;border-radius:6px;background:var(--line);position:relative;overflow:hidden}.bar span{position:absolute;inset:0 auto 0 0;border-radius:6px}
+.bar i{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0;font-size:15px}dt{color:var(--mute)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ties{display:flex;flex-wrap:wrap;gap:6px}.ties span{font-size:13px;padding:3px 9px;border-radius:20px;border:1px solid var(--line)}.ties span.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.plan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+</style>
+<main id="ov" class="band"><div class="wrap">
+<div id="sampleNote" class="note hide"><span class="small">Example trips are loaded so you can see how it works. Clear them before you add your own.</span><button data-act="clearSamples">Clear examples</button></div>
+<p id="baseLine" class="small mute" style="margin:0 0 14px"></p><div class="cards" id="cards"></div>
+
+<style>
+.yr{margin-top:28px}.yr header{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:end;margin-bottom:12px}
+.yr h2{font-size:clamp(22px,3vw,30px)}
+.grid{display:grid;grid-template-columns:34px repeat(31,minmax(0,1fr));gap:2px;max-width:900px}
+.grid b{font:600 12px/1 Inter,sans-serif;color:var(--mute);align-self:center}
+.grid i{aspect-ratio:1;border-radius:3px;background:var(--line)}.grid i.x{background:none}.grid i.f{opacity:.45}.grid i.w{box-shadow:inset 0 0 0 2px var(--ink)}
+.grid i.t{outline:2px solid var(--acc);outline-offset:1px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}.leg span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+</style>
+<section class="yr"><header><div><h2 id="yrTitle">Where you slept</h2><p class="small mute" style="margin:4px 0 0">Split squares are travel days. Faded squares are in the future: either a planned trip or your default base.</p></div><select id="gridYear" style="width:auto"></select></header>
+<div class="grid" id="grid" role="img" aria-label="Calendar of locations by day"></div>
+<div class="leg"><span style="--c:var(--gb)">United Kingdom</span><span style="--c:var(--it)">Italy</span><span style="--c:var(--sc)">Other Schengen</span><span style="--c:var(--ot)">Elsewhere</span><span style="--c:transparent;">▣ outlined = UK work day</span></div></section>
+</div></main>
+
+<style>
+.tl{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.trip{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:4px 14px;align-items:center;text-align:left;padding:12px 14px;min-height:64px;background:var(--panel);border:0;border-radius:12px;width:100%}
+.trip .sw{grid-row:span 2;align-self:stretch;border-radius:4px}.trip strong{font-weight:600}.trip .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{font-size:12px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);margin-left:6px;color:var(--mute)}
+form{background:var(--panel);border-radius:16px;padding:18px;display:grid;gap:14px;max-width:640px}
+form label{display:grid;gap:4px;font-size:14px;font-weight:500}.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:40px;padding:0 10px;font-size:14px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<main id="tr" class="band hide"><div class="wrap">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="font-size:clamp(24px,3vw,32px)">Trips away from base</h2><div class="acts"><button class="pri" data-act="newJ">Add joint trip</button><button data-act="new">Add solo trip</button></div></div>
+<p class="small mute">For a road trip through several countries, enter each country as its own stop: use <strong>Save &amp; add next stop</strong>, which starts the next stop on the day you left the previous one. A country you only drive through counts as a stop, with the same arrival and departure date.</p>
+<p class="small mute">Only enter time <em>away</em> from your base. Your base is the UK until your Italy move date, then Italy until your Portugal move date, then Portugal. You set both dates in Settings. Use the day you arrive and the day you leave. A day trip has the same arrival and departure date.</p>
+<form id="f" class="hide" novalidate>
+<h3 id="fT">Add trip</h3>
+<div><div style="font-size:14px;font-weight:500;margin-bottom:4px">Who travelled</div><div class="chips" id="fWho"></div></div>
+<label>Country <select id="fC"></select></label>
+<div class="row2"><label>Arrived <input type="date" id="fA" required></label><label>Left <input type="date" id="fD" required></label></div>
+<label id="fModeL">How the UK days count <select id="fMode"><option value="n">Normal: each midnight in the UK counts</option><option value="t">Transit: passing through, no other activity</option><option value="e">Exceptional circumstances (capped at 60 days)</option></select></label>
+<div id="fWork"></div>
+<label>Note <input id="fN" maxlength="120" placeholder="e.g. Board meeting, family visit"></label>
+<p id="fErr" class="v bad small" style="margin:0"></p>
+<div class="acts"><button class="pri" type="submit">Save trip</button><button type="button" data-act="saveNext">Save &amp; add next stop</button><button type="button" data-act="cancel">Cancel</button><button type="button" data-act="del" id="fDel" style="margin-left:auto;color:var(--bad)">Delete</button></div>
+</form>
+<div id="tripsUp"></div><div id="tripsPast"></div>
+</div></main>
+
+<style>
+.rpc{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));align-items:end;max-width:900px}
+.rpc label{display:grid;gap:4px;font-size:14px;font-weight:500}
+.rpo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;margin-top:22px}
+.rpo section{background:var(--panel);border-radius:16px;padding:18px;display:grid;gap:12px;align-content:start}
+table.t{border-collapse:collapse;width:100%;font-size:15px}.t th,.t td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+.t th{font-weight:600;font-size:13px;color:var(--mute)}.t td.n,.t th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+</style>
+<main id="rp" class="band hide"><div class="wrap">
+<h2 style="font-size:clamp(24px,3vw,32px);margin-bottom:6px">Report for a period</h2>
+<p class="small mute" style="margin:0 0 14px">Totals and a day-by-day log for any dates, worked out the same way as the Overview. Planned trips and default base days are included.</p>
+<div class="rpc"><label>Who<select id="rpW"><option value="B">Both of us</option><option value="H" class="nmH"></option><option value="G" class="nmG"></option></select></label>
+<label>From<input type="date" id="rpA"></label><label>To<input type="date" id="rpB"></label>
+<button data-act="copyRp">Copy report as text</button></div>
+<div class="acts" style="margin-top:10px"><button data-pre="tax">UK tax year 2027/28</button><button data-pre="cal">Calendar year 2027</button><button data-pre="180">Last 180 days</button></div>
+<p id="rpMsg" class="small v" style="margin:8px 0 0"></p>
+<div class="rpo" id="rpOut"></div></div></main>
+
+<style>
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.set section{background:var(--panel);border-radius:16px;padding:18px;display:grid;gap:12px;align-content:start}
+.set h3{font-size:19px}.tog{display:flex;gap:10px;align-items:flex-start;font-size:15px}.tog input{width:22px;height:22px;min-height:0;flex:none;margin-top:1px}
+</style>
+<main id="se" class="band hide"><div class="wrap set">
+<section><h3>Move</h3>
+<label class="small">Moved to Italy on<input type="date" id="sMove"></label>
+<label class="small">Moving to Portugal on (leave blank until you know)<input type="date" id="sMove2"></label>
+<p class="small mute" style="margin:0">Any day not logged as a trip counts as the UK before the Italy date, as Italy between the two dates, and as Portugal from the Portugal date.</p>
+<label class="small">Cyprus counts as Schengen from (leave blank until it joins)<input type="date" id="sCy"></label></section>
+<section><h3><span class="nmH"></span>: UK ties you set yourself</h3><div id="tiesH"></div><p class="small mute" style="margin:0">The work, 90-day and country ties are worked out from your trips. <span class="nmH"></span> travels on an EU passport, so no Schengen limit applies.</p></section>
+<section><h3><span class="nmG"></span>: UK ties and Italian status</h3><div id="tiesG"></div>
+<label class="small">Italian D visa or residence card valid from<input type="date" id="sPermit"></label>
+<label class="small">Portuguese residence visa or card valid from<input type="date" id="sPermitPT"></label>
+<p class="small mute" style="margin:0">From this date, <span class="nmG"></span>’s days in Italy stop counting toward the 90/180. Before it, they count. The Portuguese date works the same way for days in Portugal. Leave it blank if there isn’t one yet.</p></section>
+<section id="syncSec"><h3>Sync between your phones</h3>
+<p class="small mute" style="margin:0">Trips are saved to one file in your private GitHub repository. Enter the same details on both phones. The token stays on this phone only.</p>
+<label class="small">Data repository (account/name)<input id="gRepo" placeholder="Urrgh/residence-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<label class="small">Access token<input id="gTok" type="password" placeholder="github_pat_…" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<div class="acts"><button class="pri" data-act="ghSave">Save and sync</button><button data-act="ghOff">Turn sync off on this phone</button></div>
+<p id="gMsg" class="small v" style="margin:0"></p></section>
+<section><h3>Names</h3><label class="small">EU passport holder<input id="nH" maxlength="30"></label><label class="small">Non-EU passport holder (Schengen 90/180 applies)<input id="nG" maxlength="30"></label></section>
+<section><h3>Backup</h3>
+<p class="small mute" style="margin:0">A spare copy in case you ever lose access to the repository. Copy it and keep it in OneNote.</p>
+<div class="acts"><button data-act="copy">Copy backup</button><label class="small" style="display:flex;align-items:center"><span style="border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer">Import file…</span><input type="file" id="sFile" accept=".json,.txt,application/json,text/plain" class="hide"></label></div>
+<textarea id="sTxt" rows="4" placeholder="Paste a backup here"></textarea>
+<div class="acts"><button data-act="import">Import pasted backup</button><button data-act="reset" id="resetB" style="color:var(--bad)">Erase all trips</button></div>
+<p id="sMsg" class="small v" style="margin:0"></p></section>
+</div></main>
+
+<style>.ru{max-width:760px}.ru h3{font-size:20px;margin:26px 0 8px}.ru p,.ru li{max-width:68ch}.ru table{border-collapse:collapse;width:100%;font-size:15px}.ru td,.ru th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}.ru td+td,.ru th+th{text-align:right}</style>
+<main id="ru" class="band hide"><div class="wrap ru">
+<h2 style="font-size:clamp(24px,3vw,32px)">How the counts work</h2>
+<p class="mute">This tracker is a tool for keeping count, not tax or immigration advice. Before you rely on a close margin, check it with Matteo or your UK adviser.</p>
+<h3>UK statutory residence test (tax year 6 April – 5 April)</h3>
+<ul><li>A UK day is a day you are in the UK at midnight. Transit days (you arrive and leave the next day with no unrelated activity) don’t count. Up to 60 days of exceptional circumstances don’t count either.</li>
+<li><strong>Deeming rule:</strong> this applies if you were UK resident in any of the previous three years, you have three or more ties, and you were in the UK on more than 30 days without staying past midnight. Every such day after the 30th then counts as a UK day.</li>
+<li>A work day is a day with more than 3 hours’ work done in the UK. Forty or more work days create the work tie.</li>
+<li>If you were UK resident in any of the previous three years and you have fewer than 16 UK days, you are automatically non-resident. With 183 or more UK days, you are always resident.</li></ul>
+<table><thead><tr><th>UK days (leaver)</th><th>Resident if ties ≥</th></tr></thead><tbody><tr><td>16–45</td><td>4</td></tr><tr><td>46–90</td><td>3</td></tr><tr><td>91–120</td><td>2</td></tr><tr><td>121–182</td><td>1</td></tr></tbody></table>
+<p class="small mute">Once you have been non-resident for three full tax years, the tracker switches to the arriver table: 46–90 days needs 4 ties, 91–120 needs 3, and 121–182 needs 2.</p>
+<p><strong>Not modelled:</strong> the “only home in the UK” test, the full-time work tests and split-year treatment. Family tie: if either of you becomes UK resident, the other gets a family tie. Accommodation tie: a UK place available for 91 days or more that you stay in for at least one night (or 16 or more nights at a close relative’s home).</p>
+<h3>Italy (calendar year)</h3>
+<p>Under the 2024 rules, being physically present in Italy for most of the year, even for part of a day, makes you resident. You need 183 days, or 184 in a leap year. The tracker counts every day you are in Italy at any point, so travel days count on both sides. Being registered at the anagrafe, or having your domicile in Italy, can also make you resident whatever the day count. Italy has no split year.</p>
+<h3>Schengen 90/180 (<span class="nmG"></span>)</h3>
+<p>The limit is 90 days in any rolling 180-day window. Any part of a day in a Schengen country counts, including the days you enter and leave. Once <span class="nmG"></span> holds an Italian national D visa or residence card, days in Italy stop counting, but days in Portugal, France, the Netherlands and other Schengen countries still count. Ireland, the UK and Cyprus are outside Schengen. Cyprus may join in 2027, so you can set that date in Settings. As the spouse of an EU citizen, <span class="nmG"></span> also has free-movement rights when travelling with or joining <span class="nmH"></span>, which may give more room than the 90/180 rule. Check this before you rely on it.</p>
+</div></main>
+
+<script>
+{
+const K='rdt.v1',R0=Date.UTC(2024,3,6)/864e5;
+const SCH=['AT','BE','BG','HR','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IT','LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','CH','XS','MC','SM','VA'];
+const CN={GB:'United Kingdom',IT:'Italy',PT:'Portugal',NL:'Netherlands',FR:'France',ES:'Spain',DE:'Germany',CH:'Switzerland',AT:'Austria',BE:'Belgium',BG:'Bulgaria',HR:'Croatia',CZ:'Czechia',DK:'Denmark',EE:'Estonia',FI:'Finland',GR:'Greece',HU:'Hungary',IS:'Iceland',LV:'Latvia',LI:'Liechtenstein',LT:'Lithuania',LU:'Luxembourg',MT:'Malta',NO:'Norway',PL:'Poland',RO:'Romania',SK:'Slovakia',SI:'Slovenia',SE:'Sweden',IE:'Ireland',CY:'Cyprus',MC:'Monaco',SM:'San Marino',VA:'Vatican City',US:'United States',XS:'Other Schengen country',XX:'Other non-Schengen country'};
+const P={H:{name:'Person 1',eu:true},G:{name:'Person 2',eu:false}};
+const N=s=>{if(!s)return NaN;const[y,m,d]=String(s).split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
+const S=n=>new Date(n*864e5).toISOString().slice(0,10);
+const now=new Date(),TODAY=Math.round(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5);
+const F=(n,y=true)=>new Date(n*864e5).toLocaleDateString('en-GB',{day:'numeric',month:'short',...(y?{year:'numeric'}:{}),timeZone:'UTC'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,10);
+const def=()=>({v:1,set:{move:'2027-04-06',cy:'',H:{fam:false,acc:false},G:{fam:false,acc:false,permit:'2027-04-06'},names:{H:'',G:''},u:0},trips:[],del:{}});
+let st;try{st=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!st||!Array.isArray(st.trips))st=def();if(!st.del)st.del={};if(!st.set.names)st.set.names={H:'',G:''};
+let ui={p:'H',tab:'ov',cy:2027,ty:2027,gy:2027,plan:'',rp:{who:'B',a:'2027-04-06',b:'2028-04-05'}};try{Object.assign(ui,JSON.parse(localStorage.getItem(K+'.ui'))||{})}catch(e){}
+if(!ui.rp||!ui.rp.who)ui.rp={who:'B',a:'2027-04-06',b:'2028-04-05'};
+let M=null,SR={},SC={};
+const touch=()=>{st.set.u=Date.now()};
+const save=(push)=>{if(push)queueSync();M=null;SR={};SC={};try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+const saveUi=()=>{try{localStorage.setItem(K+'.ui',JSON.stringify(ui))}catch(e){}};
+
+function model(){if(M)return M;let hi=Date.UTC(2031,3,7)/864e5;for(const x of st.trips){const d=N(x.d);if(d>hi)hi=d+2}
+ const L=hi-R0,mv=N(st.set.move),mv2=st.set.move2?N(st.set.move2):Infinity;M={L};
+ for(const p of['H','G']){const mid=new Array(L),mode=new Array(L).fill(''),extra=Array.from({length:L},()=>[]),work=new Set();
+  for(let i=0;i<L;i++){const n=i+R0;mid[i]=n<mv?'GB':n<mv2?'IT':'PT'}
+  const ts=st.trips.filter(x=>x.who.includes(p)).sort((a,b)=>a.a<b.a?-1:1);
+  for(const x of ts){const a=N(x.a)-R0,d=N(x.d)-R0;if(isNaN(a)||isNaN(d)||d<a)continue;
+   for(let i=Math.max(a,0);i<d&&i<L;i++){mid[i]=x.c;mode[i]=x.c==='GB'?(x.mode||'n'):''}
+   for(let i=Math.max(a,0);i<=d&&i<L;i++)extra[i].push(x.c);
+   if(x.c==='GB')for(const w of(x.work&&x.work[p])||[])work.add(N(w)-R0)}
+  const pres=i=>{const s=new Set(extra[i]);s.add(mid[i]);if(i>0)s.add(mid[i-1]);return s};
+  M[p]={mid,mode,pres,work}}
+ return M}
+
+function italy(p,Y){const m=model()[p],a=N(`${Y}-01-01`)-R0,b=N(`${Y}-12-31`)-R0;let all=0,so=0;
+ for(let i=Math.max(a,0);i<=b;i++)if(m.pres(i).has('IT')){all++;if(i+R0<=TODAY)so++}
+ return{all,so,thr:(Y%4===0&&(Y%100!==0||Y%400===0))?184:183,left:Math.max(0,b+R0-Math.max(TODAY,a+R0-1))}}
+
+function srt(p,Y){const k=p+Y;if(SR[k])return SR[k];if(Y<2025)return SR[k]={res:true,days:365};
+ const m=model()[p],a=N(`${Y}-04-06`)-R0,b=N(`${Y+1}-04-05`)-R0;let mid=0,exc=0,qual=0,wk=0,so=0;const byC={};
+ for(let i=Math.max(a,0);i<=b;i++){const c=m.mid[i],ps=m.pres(i);byC[c]=(byC[c]||0)+1;
+  if(c==='GB'){const md=m.mode[i];if(md==='e')exc++;else if(md!=='t'){mid++;if(i+R0<=TODAY)so++}}else if(ps.has('GB'))qual++;
+  if(m.work.has(i)&&ps.has('GB'))wk++}
+ if(exc>60){mid+=exc-60;exc=60}
+ const forced=N(`${Y+1}-04-05`)<N(st.set.move),prior=[1,2,3].some(j=>srt(p,Y-j).res),s=st.set[p];
+ const ukC=byC.GB||0,ties={Family:!!s.fam,Accommodation:!!s.acc,Work:wk>=40,'90-day':[1,2].some(j=>srt(p,Y-j).days>=90)};
+ if(prior)ties.Country=Object.entries(byC).every(([c,v])=>c==='GB'||v<=ukC);
+ const nT=Object.values(ties).filter(Boolean).length,deemed=prior&&nT>=3&&qual>30?qual-30:0,days=mid+deemed;
+ const aot=prior?15:45,lim=(prior?[182,120,90,45,15]:[182,182,120,90,45])[Math.min(nT,4)],safe=Math.max(aot,lim);
+ return SR[k]={res:forced||days>safe,forced,days,mid,so,deemed,qual,exc,wk,ties,nT,safe,prior,aot}}
+
+function sch(p){if(SC[p])return SC[p];const m=model()[p],L=m.mid.length,per=st.set[p].permit?N(st.set[p].permit):Infinity,perPT=st.set[p].permitPT?N(st.set[p].permitPT):Infinity,cy=st.set.cy?N(st.set.cy):Infinity;
+ const cnt=new Uint8Array(L);for(let i=0;i<L;i++){const n=i+R0;for(const c of m.pres(i)){if(c==='IT'?n<per:c==='PT'?n<perPT:c==='CY'?n>=cy:SCH.includes(c)){cnt[i]=1;break}}}
+ const pre=a=>{const q=new Int32Array(L+1);for(let i=0;i<L;i++)q[i+1]=q[i]+a[i];return q};const q=pre(cnt);
+ const used=(i,Q=q)=>Q[i+1]-Q[Math.max(0,i-179)];const ti=TODAY-R0;let peak=0,pd=ti,br=null;
+ for(let i=ti;i<Math.min(L,ti+548);i++){const u=used(i);if(u>peak){peak=u;pd=i}if(u>90&&br===null)br=i}
+ const stay=X=>{const xi=X-R0;if(xi<0||xi>=L-280)return null;let best=0;
+  for(let len=1;len<=90;len++){const c2=cnt.slice();for(let j=xi;j<xi+len;j++)c2[j]=1;const Q=pre(c2);let ok=true;
+   for(let i=xi;i<Math.min(L,xi+len+180);i++)if(used(i,Q)>90){ok=false;break}if(!ok)break;best=len}return best};
+ return SC[p]={cnt,today:used(ti),peak,pd:pd+R0,br:br===null?null:br+R0,stay}}
+
+const tone=(x,w)=>x<0?'bad':x<w?'warn':'ok';
+const bar=(v,max,mark,col)=>`<div class="bar"><span style="width:${Math.min(100,v/max*100).toFixed(1)}%;background:${col}"></span>${mark!=null?`<i style="left:${Math.min(100,mark/max*100).toFixed(1)}%"></i>`:''}</div>`;
+const yopts=(a,b,sel,f)=>{let o='';for(let y=a;y<=b;y++)o+=`<option value="${y}"${y==sel?' selected':''}>${f(y)}</option>`;return o};
+
+function portugal(p,Y){const m=model()[p],L=m.mid.length,q=new Int32Array(L+1);for(let i=0;i<L;i++)q[i+1]=q[i]+((m.mid[i]==='PT'||(i>0&&m.mid[i-1]==='PT'))?1:0);
+ const a=N(`${Y}-01-01`)-R0,b=N(`${Y}-12-31`)-R0,cnt=(s,e)=>{s=Math.max(0,s);e=Math.min(L-1,e);return e<s?0:q[e+1]-q[s]};
+ let peak=0;for(let s=a-364;s<=b;s++)peak=Math.max(peak,cnt(s,s+364));
+ return{all:cnt(a,b),so:cnt(a,Math.min(b,TODAY-R0)),peak}}
+function ptCard(){const box=$('cards');if(!st.set.move2)return;const p=ui.p,mv2=N(st.set.move2),yM=+st.set.move2.slice(0,4),Y=ui.py||yM,x=portugal(p,Y);
+ const v=Y>=yM?(x.peak>=184?`<div class="v ok">Resident on days: ${x.peak} in a 12-month window</div>`:`<div class="v">Resident through your Portuguese home from ${F(mv2)}. Day count: ${x.peak} of 184</div>`)
+  :(x.peak>=184?`<div class="v bad">${x.peak} days in a 12-month window: Portuguese residence risk</div>`:`<div class="v ok">Before the move: ${183-x.peak} day${183-x.peak===1?'':'s'} below the line</div>`);
+ const el=document.createElement('article');el.className='card';el.dataset.k='pt';
+ el.innerHTML=`<h3>Portugal <select id="pySel" aria-label="Calendar year">${yopts(2027,2031,Y,y=>y)}</select></h3><div class="big">${x.all}<small> days in ${Y}</small></div>${bar(x.peak,Math.max(184,x.peak)*1.15,184,'#c48a00')}${v}
+ <dl><dt>Days so far in ${Y}</dt><dd>${x.so}</dd><dt>Most in any 12 months starting or ending in ${Y}</dt><dd>${x.peak}</dd></dl>
+ <p class="small mute" style="margin:0">Portugal counts any day that includes a night there. You’re resident with more than 183 days in a 12-month window, or with a home you intend to keep as your habitual residence.</p>`;
+ box.appendChild(el);
+ if(TODAY>=mv2){for(const k of['pt','uk','sc','it']){const c=box.querySelector(`[data-k="${k}"]`);if(c)box.appendChild(c)}const ih=box.querySelector('[data-k="it"] h3');if(ih&&ih.firstChild)ih.firstChild.textContent='Italy (past) '}}
+function itV(it,Y){const mv=N(st.set.move),mv2=st.set.move2?N(st.set.move2):Infinity,a=Math.max(N(`${Y}-01-01`),mv),b=Math.min(N(`${Y}-12-31`),mv2-1),base=Math.max(0,b-a+1),spare=it.all-it.thr;
+ if(base>=it.thr)return `<div class="v ${tone(spare,10)}">${spare>=0?`Projected resident: ${spare} spare day${spare===1?'':'s'}`:`Projected short by ${-spare} day${spare===-1?'':'s'}`}</div>`;
+ const room=it.thr-1-it.all;return `<div class="v ${tone(room,10)}">${room>=0?`Not an Italian residence year: ${room} day${room===1?'':'s'} below the ${it.thr}-day line`:`Over the ${it.thr}-day line by ${-room}: Italian residence risk`}</div>`}
+function render(){P.H.name=st.set.names.H||'Person 1';P.G.name=st.set.names.G||'Person 2';const p=ui.p,nm=P[p].name;
+ document.querySelectorAll('.nmH').forEach(e=>e.textContent=P.H.name);document.querySelectorAll('.nmG').forEach(e=>e.textContent=P.G.name);
+ if(document.activeElement?.id!=='nH')$('nH').value=st.set.names.H;if(document.activeElement?.id!=='nG')$('nG').value=st.set.names.G;
+ $('who').innerHTML=Object.keys(P).map(k=>`<button data-p="${k}" aria-pressed="${k===p}">${P[k].name}</button>`).join('');
+ document.querySelectorAll('#tabs button[data-t]').forEach(b=>{b.setAttribute('aria-selected',b.dataset.t===ui.tab);$(b.dataset.t).classList.toggle('hide',b.dataset.t!==ui.tab)});
+ $('sampleNote').classList.toggle('hide',!st.trips.some(t=>t.sample));
+ const it=italy(p,ui.cy),spare=it.all-it.thr;
+ let h=`<article class="card" data-k="it"><h3>Italy <select id="cySel" aria-label="Calendar year">${yopts(2026,2030,ui.cy,y=>y)}</select></h3>
+ <div class="big">${it.all}<small> / ${it.thr} days</small></div>${bar(it.all,Math.max(it.thr,it.all,1)*1.15,it.thr,'var(--it)')}
+ ${itV(it,ui.cy)}
+ <dl><dt>Counted so far</dt><dd>${it.so}</dd><dt>Projected for the year</dt><dd>${it.all}</dd><dt>Days left in ${ui.cy}</dt><dd>${it.left}</dd></dl>
+ <p class="small mute" style="margin:0">The projection counts your logged trips, and every other day between your Italy and Portugal move dates as Italy.</p></article>`;
+ const r=srt(p,ui.ty),head=r.safe-r.days;
+ h+=`<article class="card" data-k="uk"><h3>UK tax year <select id="tySel" aria-label="Tax year">${yopts(2026,2030,ui.ty,y=>`${y}/${String(y+1).slice(2)}`)}</select></h3>
+ <div class="big">${r.days}<small> / ${r.forced?'—':r.safe} UK days</small></div>${r.forced?'':bar(r.days,Math.max(r.safe,r.days,1)*1.15,r.safe,'var(--gb)')}
+ <div class="v ${r.forced?'warn':tone(head,5)}">${r.forced?'Before the move: assumed UK resident':r.res?(r.days>=183?'Resident: 183 or more days':`Resident: ${r.days-r.safe} day${r.days-r.safe===1?'':'s'} over the limit for ${r.nT} tie${r.nT===1?'':'s'}`):r.days<=r.aot?`Automatically non-resident (under ${r.aot+1} days). Limit on the ties test: ${head} more day${head===1?'':'s'}`:`Non-resident on the ties test: ${head} day${head===1?'':'s'} of headroom`}</div>
+ <div class="ties">${Object.entries(r.ties).map(([k,v])=>`<span class="${v?'on':''}">${k} tie${v?' ✓':''}</span>`).join('')}</div>
+ <dl><dt>UK midnights so far</dt><dd>${r.so}</dd><dt>UK midnights incl. planned trips</dt><dd>${r.mid}</dd><dt>UK days without a midnight</dt><dd>${r.qual}${r.deemed?` (+${r.deemed} deemed)`:''}</dd><dt>UK work days (40 = tie)</dt><dd>${r.wk}</dd>${r.exc?`<dt>Exceptional days excluded</dt><dd>${r.exc}</dd>`:''}<dt>Table used</dt><dd>${r.prior?'Leaver':'Arriver'}</dd></dl></article>`;
+ if(P[p].eu)h+=`<article class="card" data-k="sc"><h3>Schengen 90/180</h3><div class="big" style="font-size:34px">No limit</div><p style="margin:0">${nm} travels on an EU passport, so the 90/180 rule doesn’t apply. Switch to ${esc(P.G.name)} to see that count.</p></article>`;
+ else{const s=sch(p),left=90-s.today,X=N(ui.plan)||null,sl=X?s.stay(X):null;
+  h+=`<article class="card" data-k="sc"><h3>Schengen 90/180</h3><div class="big">${s.today}<small> / 90 used today</small></div>${bar(s.today,90,null,'var(--sc)')}
+  <div class="v ${s.br?'bad':tone(left,10)}">${s.br?`Planned trips break the limit on ${F(s.br)}`:`${left} day${left===1?'':'s'} free in today’s window`}</div>
+  <dl><dt>Highest point in the next 18 months</dt><dd>${s.peak} on ${F(s.pd,false)}</dd><dt>Italy stops counting from</dt><dd>${st.set.G.permit?F(N(st.set.G.permit)):'not set'}</dd></dl>
+  <label class="small" for="planD">Longest Schengen trip starting on</label><div class="plan"><input type="date" id="planD" value="${esc(ui.plan)}"><span class="v" style="white-space:nowrap">${sl==null?'—':`${sl} day${sl===1?'':'s'}`}</span></div></article>`}
+ $('cards').innerHTML=h;ptCard();
+ $('baseLine').textContent=`Base: UK until ${F(N(st.set.move)-1)} · Italy from ${F(N(st.set.move))}`+(st.set.move2?` · Portugal from ${F(N(st.set.move2))}`:' · Portugal move date not set yet')+' (change in Settings).';
+ $('gridYear').innerHTML=yopts(2026,2030,ui.gy,y=>y);$('yrTitle').textContent=`Where ${nm} slept in ${ui.gy}`;
+ const m=model()[p],col=c=>c==='GB'?'var(--gb)':c==='IT'?'var(--it)':SCH.includes(c)?'var(--sc)':'var(--ot)',MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];let g='';
+ for(let mo=0;mo<12;mo++){g+=`<b>${MN[mo]}</b>`;const ml=new Date(Date.UTC(ui.gy,mo+1,0)).getUTCDate();
+  for(let d=1;d<=31;d++){if(d>ml){g+='<i class="x"></i>';continue}const n=Date.UTC(ui.gy,mo,d)/864e5,i=n-R0,a=m.mid[i-1],b=m.mid[i];
+   const bg=a!==b?`linear-gradient(135deg,${col(a)} 50%,${col(b)} 50%)`:col(b);const cl=(n>TODAY?'f ':'')+(m.work.has(i)?'w ':'')+(n===TODAY?'t':'');
+   g+=`<i class="${cl}" style="background:${bg}" title="${F(n)}: ${[...m.pres(i)].map(c=>CN[c]||c).join(' → ')}"></i>`}}
+ $('grid').innerHTML=g;
+ const sorted=[...st.trips].sort((a,b)=>a.a<b.a?-1:1),row=t=>{const a=N(t.a),d=N(t.d),nights=d-a;const wk=t.c==='GB'?t.who.map(w=>(t.work?.[w]||[]).length?`${P[w].name} ${(t.work[w]||[]).length} work`:'').filter(Boolean).join(', '):'';
+  return `<button class="trip" data-id="${esc(t.id)}"><span class="sw" style="background:${col(t.c)}"></span><span><strong>${esc(CN[t.c]||t.c)}</strong>${t.sample?'<span class="tag">Example</span>':''}${a>TODAY?'<span class="tag">Planned</span>':''}${t.mode==='t'?'<span class="tag">Transit</span>':t.mode==='e'?'<span class="tag">Exceptional</span>':''}</span><span class="r">${F(a,false)} – ${F(d)}</span>
+  <span class="small mute">${t.who.length===2?'Joint: '+P.H.name+' & '+P.G.name:t.who.map(w=>P[w].name).join(' & ')}${t.note?' · '+esc(t.note):''}</span><span class="small mute r">${nights} night${nights===1?'':'s'}${wk?' · '+esc(wk):''}</span></button>`};
+ const up=sorted.filter(t=>N(t.d)>=TODAY),past=sorted.filter(t=>N(t.d)<TODAY).reverse();
+ $('tripsUp').innerHTML=`<h3 style="margin-top:22px">Current and upcoming</h3><div class="tl">${up.map(row).join('')||'<p class="mute">No upcoming trips. Add one to see how it affects your counts.</p>'}</div>`;
+ $('tripsPast').innerHTML=`<h3 style="margin-top:22px">Past</h3><div class="tl">${past.map(row).join('')||'<p class="mute">None yet.</p>'}</div>`;
+ $('sMove').value=st.set.move;$('sMove2').value=st.set.move2||'';$('sPermitPT').value=st.set.G.permitPT||'';$('sCy').value=st.set.cy||'';$('sPermit').value=st.set.G.permit||'';
+ for(const k of['H','G'])$('ties'+k).innerHTML=`<label class="tog"><input type="checkbox" data-tie="${k}.fam"${st.set[k].fam?' checked':''}><span>Family tie: spouse or minor child is UK resident</span></label><label class="tog"><input type="checkbox" data-tie="${k}.acc"${st.set[k].acc?' checked':''}><span>Accommodation tie: UK place available 91+ days and used at least one night</span></label>`;
+if(ui.tab==='rp')renderRp();
+ saveUi()}
+
+
+function rep(p,a,b){const m=model()[p],L=m.mid.length,any={},mids={},days=[];let ukMid=0,ukNo=0,tr=0,ex=0,wk=0,it=0,sc=0;const cnt=P[p].eu?null:sch(p).cnt;
+ for(let n=a;n<=b;n++){const i=n-R0;if(i<1||i>=L)continue;const ps=[...m.pres(i)],c=m.mid[i],md=m.mode[i];
+  ps.forEach(x=>any[x]=(any[x]||0)+1);mids[c]=(mids[c]||0)+1;if(ps.includes('IT'))it++;
+  if(c==='GB'){if(md==='t')tr++;else if(md==='e')ex++;else ukMid++}else if(ps.includes('GB'))ukNo++;
+  const w=m.work.has(i)&&ps.includes('GB');if(w)wk++;if(cnt&&cnt[i])sc++;
+  const prev=m.mid[i-1],order=[prev,...ps.filter(x=>x!==prev&&x!==c),c].filter((x,k,arr)=>arr.indexOf(x)===k);
+  days.push({n,order,c,w,md:c==='GB'?md:'',sc:cnt?cnt[i]:null})}
+ return{any,mids,days,ukMid,ukNo,tr,ex,wk,it,sc,len:b-a+1}}
+function renderRp(){const r=ui.rp,a=N(r.a),b=N(r.b);$('rpW').value=r.who;$('rpA').value=r.a;$('rpB').value=r.b;
+ if(isNaN(a)||isNaN(b)||b<a){$('rpOut').innerHTML='<p class="mute">Choose a start date and an end date.</p>';return}
+ if(b-a>800){$('rpOut').innerHTML='<p class="mute">Choose a period of 800 days or fewer.</p>';return}
+ const ps=r.who==='B'?['H','G']:[r.who];
+ $('rpOut').innerHTML=ps.map(p=>{const x=rep(p,a,b),cs=Object.keys(x.any).sort((u,v)=>(x.any[v]-x.any[u]));
+  return `<section><h3 style="font-size:21px">${P[p].name}</h3><p class="small mute" style="margin:0">${F(a)} – ${F(b)} · ${x.len} days</p>
+  <dl><dt>Days in Italy (any part of the day)</dt><dd>${x.it}</dd><dt>UK midnights (count for the SRT)</dt><dd>${x.ukMid}</dd><dt>UK days without a midnight</dt><dd>${x.ukNo}</dd><dt>UK work days (more than 3 hours)</dt><dd>${x.wk}</dd>${x.tr?`<dt>UK transit midnights (excluded)</dt><dd>${x.tr}</dd>`:''}${x.ex?`<dt>UK exceptional midnights (excluded)</dt><dd>${x.ex}</dd>`:''}<dt>Schengen days counted (90/180)</dt><dd>${x.sc==null||P[p].eu?'n/a (EU citizen)':x.sc}</dd></dl>
+  <table class="t"><thead><tr><th>Country</th><th class="n">Days present</th><th class="n">Midnights</th></tr></thead><tbody>${cs.map(c=>`<tr><td>${esc(CN[c]||c)}</td><td class="n">${x.any[c]}</td><td class="n">${x.mids[c]||0}</td></tr>`).join('')}</tbody></table>
+  <details${x.len<=45?' open':''}><summary>Day by day (${x.len} days)</summary><table class="t"><thead><tr><th>Date</th><th>During the day</th><th>Midnight</th></tr></thead><tbody>${x.days.map(d=>`<tr><td class="n" style="text-align:left">${F(d.n,false)}</td><td>${d.order.map(c=>esc(CN[c]||c)).join(' → ')}${d.w?' · <strong>UK work</strong>':''}${d.md==='t'?' · transit':d.md==='e'?' · exceptional':''}${d.sc?' · <span class="mute">Schengen</span>':''}</td><td>${esc(CN[d.c]||d.c)}</td></tr>`).join('')}</tbody></table></details></section>`}).join('')}
+function rpText(){const r=ui.rp,a=N(r.a),b=N(r.b);if(isNaN(a)||isNaN(b)||b<a)return'';const ps=r.who==='B'?['H','G']:[r.who];
+ return ps.map(p=>{const x=rep(p,a,b);return [`${P[p].name}: ${S(a)} to ${S(b)} (${x.len} days)`,`Italy days (any part): ${x.it}`,`UK midnights: ${x.ukMid}`,`UK days without midnight: ${x.ukNo}`,`UK work days: ${x.wk}`,...(x.tr?[`UK transit midnights excluded: ${x.tr}`]:[]),...(x.ex?[`UK exceptional midnights excluded: ${x.ex}`]:[]),`Schengen days counted: ${P[p].eu?'n/a':x.sc}`,'',
+  'By country (days present / midnights):',...Object.keys(x.any).map(c=>`  ${CN[c]||c}: ${x.any[c]} / ${x.mids[c]||0}`),'','Day by day (date | during the day | midnight):',
+  ...x.days.map(d=>`${S(d.n)} | ${d.order.map(c=>CN[c]||c).join(' > ')}${d.w?' [UK work]':''}${d.md==='t'?' [transit]':d.md==='e'?' [exceptional]':''} | ${CN[d.c]||d.c}`)].join('\n')}).join('\n\n----\n\n')}
+
+let ed=null;
+function openForm(t,j){ed=t?JSON.parse(JSON.stringify(t)):{id:uid(),who:j?['H','G']:[ui.p],c:'GB',a:S(TODAY),d:S(TODAY+3),mode:'n',work:{},note:''};ed.work=ed.work||{};
+ $('fT').textContent=t?'Edit trip':j?'Add joint trip':'Add trip';$('fDel').classList.toggle('hide',!t);$('fC').innerHTML=Object.entries(CN).map(([k,v])=>`<option value="${k}"${k===ed.c?' selected':''}>${v}</option>`).join('');
+ $('fA').value=ed.a;$('fD').value=ed.d;$('fMode').value=ed.mode||'n';$('fN').value=ed.note||'';$('fErr').textContent='';fillForm();$('f').classList.remove('hide');$('f').scrollIntoView({block:'start'})}
+function fillForm(){$('fWho').innerHTML=Object.keys(P).map(k=>`<button type="button" data-w="${k}" aria-pressed="${ed.who.includes(k)}">${P[k].name}</button>`).join('')+`<button type="button" data-both="1" aria-pressed="${ed.who.length===2}">Both of us</button>`;
+ const uk=ed.c==='GB';$('fModeL').classList.toggle('hide',!uk);const a=N(ed.a),d=N(ed.d);let w='';
+ if(uk&&a<=d&&d-a<=120)for(const p of ed.who){w+=`<div style="margin-bottom:10px"><div style="font-size:14px;font-weight:500;margin-bottom:4px">${P[p].name}: UK work days (more than 3 hours)</div><div class="chips">`;
+  for(let n=a;n<=d;n++){const s=S(n);w+=`<button type="button" data-wd="${p}|${s}" aria-pressed="${(ed.work[p]||[]).includes(s)}">${F(n,false)}</button>`}w+='</div></div>'}
+ $('fWork').innerHTML=w}
+function closeForm(){ed=null;$('f').classList.add('hide')}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.p){ui.p=b.dataset.p;render();return}
+ if(b.dataset.t){ui.tab=b.dataset.t;render();scrollTo(0,0);return}
+ if(b.dataset.id){ui.tab='tr';render();openForm(st.trips.find(t=>t.id===b.dataset.id));return}
+ if(b.dataset.both&&ed){ed.who=['H','G'];fillForm();return}
+ if(b.dataset.w&&ed){const k=b.dataset.w;ed.who=ed.who.includes(k)?ed.who.filter(x=>x!==k):[...ed.who,k];fillForm();return}
+ if(b.dataset.wd&&ed){const[p,s]=b.dataset.wd.split('|'),l=ed.work[p]=ed.work[p]||[];ed.work[p]=l.includes(s)?l.filter(x=>x!==s):[...l,s];b.setAttribute('aria-pressed',ed.work[p].includes(s));return}
+ if(b.dataset.pre){const k=b.dataset.pre;ui.rp.a=k==='tax'?'2027-04-06':k==='cal'?'2027-01-01':S(TODAY-179);ui.rp.b=k==='tax'?'2028-04-05':k==='cal'?'2027-12-31':S(TODAY);render();return}
+ const act=b.dataset.act;
+ if(act==='copyRp'){const tx=rpText();try{navigator.clipboard.writeText(tx).then(()=>$('rpMsg').textContent='Report copied. Paste it into an email or note.',()=>$('rpMsg').textContent='Copy was blocked by this view.')}catch(_){$('rpMsg').textContent='Copy was blocked by this view.'}}
+ if(act==='saveNext')saveForm(true);
+ if(act==='sync')sync(true);
+ if(act==='ghSave'){gh.repo=$('gRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');const tk=$('gTok').value.trim();if(tk)gh.token=tk;saveGh();sync(true)}
+ if(act==='ghOff'){gh={};saveGh();$('gRepo').value='';$('gTok').value='';setSync('Sync is off on this phone')}
+ if(act==='new')openForm(null);if(act==='newJ')openForm(null,1);
+ if(act==='cancel')closeForm();
+ if(act==='del'&&ed){if(b.dataset.sure){st.del[ed.id]=Date.now();st.trips=st.trips.filter(t=>t.id!==ed.id);save(1);closeForm();render()}else{b.dataset.sure=1;b.textContent='Tap again to delete'}}
+ if(act==='clearSamples'){for(const t of st.trips)if(t.sample)st.del[t.id]=Date.now();st.trips=st.trips.filter(t=>!t.sample);save(1);render()}
+ if(act==='copy'){const j=JSON.stringify(st);try{navigator.clipboard.writeText(j).then(()=>$('sMsg').textContent='Backup copied. Paste it somewhere safe.',()=>{$('sTxt').value=j;$('sMsg').textContent='Copy was blocked. The backup is in the box above: select it and copy.'})}catch(_){$('sTxt').value=j}}
+ if(act==='import')doImport($('sTxt').value);
+ if(act==='reset'){if(b.dataset.sure){for(const t of st.trips)st.del[t.id]=Date.now();st.trips=[];save(1);delete b.dataset.sure;b.textContent='Erase all trips';$('sMsg').textContent='All trips erased.';render()}else{b.dataset.sure=1;b.textContent='Tap again: erases trips on both phones'}}
+});
+function doImport(txt){try{const o=JSON.parse(txt);if(!o||!Array.isArray(o.trips)||!o.set)throw 0;
+ o.trips=o.trips.filter(t=>t&&CN[t.c]&&!isNaN(N(t.a))&&!isNaN(N(t.d))&&Array.isArray(t.who)).map(t=>({...t,id:String(t.id||uid()),who:t.who.filter(w=>P[w])}));
+ const now=Date.now();o.trips.forEach(t=>t.u=now);st={v:1,set:{...def().set,...o.set,H:{...def().set.H,...o.set.H},G:{...def().set.G,...o.set.G},names:{...def().set.names,...(o.set.names||{})},u:now},trips:o.trips,del:{...(st.del||{}),...(o.del||{})}};for(const t of o.trips)delete st.del[t.id];save(1);$('sMsg').textContent=`Imported ${o.trips.length} trips.`;render()}
+ catch(_){$('sMsg').textContent='That doesn’t look like a backup from this tracker.'}}
+$('sFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)f.text().then(doImport)});
+$('f').addEventListener('submit',e=>{e.preventDefault();saveForm(false)});
+function saveForm(next){ed.c=$('fC').value;ed.a=$('fA').value;ed.d=$('fD').value;ed.mode=ed.c==='GB'?$('fMode').value:'n';ed.note=$('fN').value.trim();
+ const a=N(ed.a),d=N(ed.d);if(isNaN(a)||isNaN(d))return $('fErr').textContent='Enter both dates.';if(d<a)return $('fErr').textContent='The departure date can’t be before the arrival date.';
+ if(a<R0)return $('fErr').textContent='Trips before 6 April 2024 aren’t needed.';if(!ed.who.length)return $('fErr').textContent='Choose who travelled.';
+ for(const p in ed.work)ed.work[p]=ed.c==='GB'&&ed.who.includes(p)?ed.work[p].filter(s=>N(s)>=a&&N(s)<=d):[];
+ delete ed.sample;ed.u=Date.now();const i=st.trips.findIndex(t=>t.id===ed.id);if(i>=0)st.trips[i]=ed;else st.trips.push(ed);save(1);const prev=ed;closeForm();render();
+ if(next){openForm(null);ed.who=[...prev.who];ed.a=prev.d;ed.d=prev.d;ed.c=prev.c;$('fC').value=ed.c;$('fA').value=ed.a;$('fD').value=ed.d;$('fT').textContent='Add next stop';fillForm()}}
+$('f').addEventListener('change',e=>{if(!ed)return;if(['fC','fA','fD'].includes(e.target.id)){ed.c=$('fC').value;ed.a=$('fA').value;ed.d=$('fD').value;fillForm()}});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='cySel'){ui.cy=+t.value;render()}if(t.id==='tySel'){ui.ty=+t.value;render()}if(t.id==='gridYear'){ui.gy=+t.value;render()}
+ if(t.id==='planD'){ui.plan=t.value;render()}
+ if(t.id==='rpW'){ui.rp.who=t.value;render()}if(t.id==='rpA'){ui.rp.a=t.value;render()}if(t.id==='rpB'){ui.rp.b=t.value;render()}
+ if(t.id==='sMove'&&t.value){st.set.move=t.value;touch();save(1);render()}if(t.id==='pySel'){ui.py=+t.value;render()}
+ if(t.id==='sMove2'){if(t.value&&t.value<=st.set.move){t.value=st.set.move2||'';return}st.set.move2=t.value;if(typeof touch==='function')touch();save(1);render()}
+ if(t.id==='sPermitPT'){st.set.G.permitPT=t.value;if(typeof touch==='function')touch();save(1);render()}
+ if(t.id==='sCy'){st.set.cy=t.value;touch();save(1);render()}if(t.id==='sPermit'){st.set.G.permit=t.value;touch();save(1);render()}
+ if(t.id==='nH'||t.id==='nG'){st.set.names[t.id[1]]=t.value.trim();touch();save(1);render()}
+ if(t.dataset.tie){const[k,f]=t.dataset.tie.split('.');st.set[k][f]=t.checked;touch();save(1);render()}});
+const GK=K+'.gh';let gh={};try{gh=JSON.parse(localStorage.getItem(GK))||{}}catch(e){}
+const saveGh=()=>{try{localStorage.setItem(GK,JSON.stringify(gh))}catch(e){}};
+const b64e=x=>{const b=new TextEncoder().encode(x);let r='';for(let i=0;i<b.length;i+=32768)r+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(r)};
+const b64d=x=>new TextDecoder().decode(Uint8Array.from(atob(x.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+function merge(a,b){const del={...(a.del||{})};for(const[k,v]of Object.entries(b.del||{}))if(!(del[k]>=v))del[k]=v;
+ const map={};for(const t of[...(a.trips||[]),...(b.trips||[])]){const o=map[t.id];if(!o||(t.u||0)>(o.u||0))map[t.id]=t}
+ const trips=Object.values(map).filter(t=>!(del[t.id]>=(t.u||0))).sort((x,y)=>x.a<y.a?-1:x.a>y.a?1:0);
+ const set=b.set&&(b.set.u||0)>((a.set&&a.set.u)||0)?b.set:a.set;return{v:1,set,trips,del}}
+function setSync(t){$('syncS').textContent=t;const g=$('gMsg');if(g)g.textContent=t}
+let busy=false,again=false,qT=null;
+function queueSync(){if(!gh.repo||!gh.token)return;clearTimeout(qT);qT=setTimeout(()=>sync(false),1200)}
+async function sync(manual){if(!gh.repo||!gh.token){if(manual){ui.tab='se';render();setSync('Set up sync first')}return}
+ if(busy){again=true;return}busy=true;setSync('Syncing…');
+ const url=`https://api.github.com/repos/${gh.repo}/contents/trips.json`,hd={Authorization:'Bearer '+gh.token,Accept:'application/vnd.github+json'};
+ try{let done=false;for(let n=0;n<3&&!done;n++){let sha,rt='',remote={trips:[],del:{},set:{u:0}};
+   const r=await fetch(url,{headers:hd,cache:'no-store'});
+   if(r.status===200){const j=await r.json();sha=j.sha;rt=b64d(j.content);try{remote=JSON.parse(rt)}catch(e){throw new Error('the file in the repository is damaged')}}
+   else if(r.status!==404)throw new Error(r.status===401?'GitHub refused the token':r.status===403?'the token can’t reach that repository':`GitHub replied ${r.status}`);
+   else{const rr=await fetch(`https://api.github.com/repos/${gh.repo}`,{headers:hd,cache:'no-store'});if(!rr.ok)throw new Error('repository not found, or the token can’t see it')}
+   const m=merge(st,remote),out=JSON.stringify(m);st=m;save();render();
+   if(rt===out){done=true;break}
+   const pu=await fetch(url,{method:'PUT',headers:{...hd,'Content-Type':'application/json'},body:JSON.stringify({message:'Update trips',content:b64e(out),...(sha?{sha}:{})})});
+   if(pu.ok)done=true;else if(pu.status!==409&&pu.status!==422)throw new Error(pu.status===403||pu.status===404?'the token can read but not write; give it Contents: read and write':`GitHub replied ${pu.status}`)}
+  if(!done)throw new Error('both phones saved at once; tap Sync again');
+  gh.last=Date.now();saveGh();setSync('Synced '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))}
+ catch(e){setSync('Sync failed: '+e.message)}finally{busy=false;if(again){again=false;sync(false)}}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync(false)});
+
+$('gRepo').value=gh.repo||'';if(gh.token)$('gTok').placeholder='Saved on this phone';
+render();setSync(gh.repo&&gh.token?'Sync':'Sync off');sync(false);
+if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body></html>
