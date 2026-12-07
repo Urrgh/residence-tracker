@@ -384,7 +384,7 @@ let busy=false,again=false,qT=null;
 function queueSync(){if(!gh.repo||!gh.token)return;clearTimeout(qT);qT=setTimeout(()=>sync(false),1200)}
 async function sync(manual){if(!gh.repo||!gh.token){if(manual){ui.tab='se';render();setSync(!gh.repo?'Type the data repository in the first box, e.g. Urrgh/residence-data':'Paste your token into the Access token box, then tap Save and sync')}return}
  if(busy){again=true;return}busy=true;setSync('Syncing…');
- const url=`https://api.github.com/repos/${gh.repo}/contents/trips.json`,hd={Authorization:'Bearer '+gh.token,Accept:'application/vnd.github+json'};
+ const url=`https://api.github.com/repos/${gh.repo}/contents/trips.json`,hd={Authorization:'Bearer '+String(gh.token).replace(/[^\x21-\x7e]/g,''),Accept:'application/vnd.github+json'};
  try{let done=false;for(let n=0;n<3&&!done;n++){let sha,rt='',remote={trips:[],del:{},set:{u:0}};
    const r=await fetch(url+'?nocache='+Date.now(),{headers:hd});
    if(r.status===200){const j=await r.json();sha=j.sha;rt=b64d(j.content);try{remote=JSON.parse(rt)}catch(e){throw new Error('the file in the repository is damaged')}}
@@ -396,7 +396,7 @@ async function sync(manual){if(!gh.repo||!gh.token){if(manual){ui.tab='se';rende
    if(pu.ok)done=true;else if(pu.status!==409&&pu.status!==422)throw new Error(pu.status===403||pu.status===404?'the token can read but not write; give it Contents: read and write':`GitHub replied ${pu.status}`)}
   if(!done)throw new Error('both phones saved at once; tap Sync again');
   gh.last=Date.now();saveGh();setSync('Synced '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))}
- catch(e){setSync('Sync failed: '+(e instanceof TypeError?'couldn’t reach GitHub. Check your connection, and turn off any content blocker or VPN for this site':e.message))}finally{busy=false;if(again){again=false;sync(false)}}}
+ catch(e){setSync('Sync failed: '+(e instanceof TypeError?'couldn’t reach GitHub ('+e.message+'). Check your connection, and turn off any ad blocker or Private DNS filter for this site':e.message))}finally{busy=false;if(again){again=false;sync(false)}}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync(false)});
 
 const dRepo=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]+'/residence-data':'';$('gRepo').value=gh.repo||dRepo;if(gh.token)$('gTok').placeholder='Saved on this phone';
