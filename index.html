@@ -123,9 +123,10 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 </style>
 <main id="se" class="band hide"><div class="wrap set">
 <section><h3>Move</h3>
-<label class="small">Moved to Italy on<input type="date" id="sMove"></label>
+<label class="small"><span class="nmH"></span> moved to Italy on<input type="date" id="sMoveH"></label>
+<label class="small"><span class="nmG"></span> moved to Italy on<input type="date" id="sMoveG"></label>
 <label class="small">Moving to Portugal on (leave blank until you know)<input type="date" id="sMove2"></label>
-<p class="small mute" style="margin:0">Any day not logged as a trip counts as the UK before the Italy date, as Italy between the two dates, and as Portugal from the Portugal date.</p>
+<p class="small mute" style="margin:0">Any day not logged as a trip counts as the UK before that person’s Italy date, as Italy between their Italy date and the Portugal date, and as Portugal from the Portugal date.</p>
 <label class="small">Cyprus counts as Schengen from (leave blank until it joins)<input type="date" id="sCy"></label></section>
 <section><h3><span class="nmH"></span>: UK ties you set yourself</h3><div id="tiesH"></div><p class="small mute" style="margin:0">The work, 90-day and country ties are worked out from your trips. <span class="nmH"></span> travels on an EU passport, so no Schengen limit applies.</p></section>
 <section><h3><span class="nmG"></span>: UK ties and Italian status</h3><div id="tiesG"></div>
@@ -181,18 +182,19 @@ const $=id=>document.getElementById(id);
 const uid=()=>Math.random().toString(36).slice(2,10);
 const def=()=>({v:1,set:{move:'2027-04-06',cy:'',H:{fam:false,acc:false},G:{fam:false,acc:false,permit:'2027-04-06'},names:{H:'',G:''},u:0},trips:[],del:{}});
 let st;try{st=JSON.parse(localStorage.getItem(K))}catch(e){}
-if(!st||!Array.isArray(st.trips))st=def();if(!st.del)st.del={};if(!st.set.names)st.set.names={H:'',G:''};
+if(!st||!Array.isArray(st.trips))st=def();for(const k of['H','G'])if(st.set&&st.set[k]&&!st.set[k].move)st.set[k].move=st.set.move;if(!st.del)st.del={};if(!st.set.names)st.set.names={H:'',G:''};
 let ui={p:'H',tab:'ov',cy:2027,ty:2027,gy:2027,plan:'',rp:{who:'B',a:'2027-04-06',b:'2028-04-05'}};try{Object.assign(ui,JSON.parse(localStorage.getItem(K+'.ui'))||{})}catch(e){}
 if(!ui.rp||!ui.rp.who)ui.rp={who:'B',a:'2027-04-06',b:'2028-04-05'};
 let M=null,SR={},SC={};
 const touch=()=>{st.set.u=Date.now()};
+const mvOf=k=>(st.set[k]&&st.set[k].move)||st.set.move;
 const save=(push)=>{if(push)queueSync();M=null;SR={};SC={};try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
 const saveUi=()=>{try{localStorage.setItem(K+'.ui',JSON.stringify(ui))}catch(e){}};
 
 function model(){if(M)return M;let hi=Date.UTC(2031,3,7)/864e5;for(const x of st.trips){const d=N(x.d);if(d>hi)hi=d+2}
  const L=hi-R0,mv=N(st.set.move),mv2=st.set.move2?N(st.set.move2):Infinity;M={L};
- for(const p of['H','G']){const mid=new Array(L),mode=new Array(L).fill(''),extra=Array.from({length:L},()=>[]),work=new Set();
-  for(let i=0;i<L;i++){const n=i+R0;mid[i]=n<mv?'GB':n<mv2?'IT':'PT'}
+ for(const p of['H','G']){const mvp=N(mvOf(p)),mid=new Array(L),mode=new Array(L).fill(''),extra=Array.from({length:L},()=>[]),work=new Set();
+  for(let i=0;i<L;i++){const n=i+R0;mid[i]=n<mvp?'GB':n<mv2?'IT':'PT'}
   const ts=st.trips.filter(x=>x.who.includes(p)).sort((a,b)=>a.a<b.a?-1:1);
   for(const x of ts){const a=N(x.a)-R0,d=N(x.d)-R0;if(isNaN(a)||isNaN(d)||d<a)continue;
    for(let i=Math.max(a,0);i<d&&i<L;i++){mid[i]=x.c;mode[i]=x.c==='GB'?(x.mode||'n'):''}
@@ -212,7 +214,7 @@ function srt(p,Y){const k=p+Y;if(SR[k])return SR[k];if(Y<2025)return SR[k]={res:
   if(c==='GB'){const md=m.mode[i];if(md==='e')exc++;else if(md!=='t'){mid++;if(i+R0<=TODAY)so++}}else if(ps.has('GB'))qual++;
   if(m.work.has(i)&&ps.has('GB'))wk++}
  if(exc>60){mid+=exc-60;exc=60}
- const forced=N(`${Y+1}-04-05`)<N(st.set.move),prior=[1,2,3].some(j=>srt(p,Y-j).res),s=st.set[p];
+ const forced=N(`${Y+1}-04-05`)<N(mvOf(p)),prior=[1,2,3].some(j=>srt(p,Y-j).res),s=st.set[p];
  const ukC=byC.GB||0,ties={Family:!!s.fam,Accommodation:!!s.acc,Work:wk>=40,'90-day':[1,2].some(j=>srt(p,Y-j).days>=90)};
  if(prior)ties.Country=Object.entries(byC).every(([c,v])=>c==='GB'||v<=ukC);
  const nT=Object.values(ties).filter(Boolean).length,deemed=prior&&nT>=3&&qual>30?qual-30:0,days=mid+deemed;
@@ -246,7 +248,7 @@ function ptCard(){const box=$('cards');if(!st.set.move2)return;const p=ui.p,mv2=
  <p class="small mute" style="margin:0">Portugal counts any day that includes a night there. You’re resident with more than 183 days in a 12-month window, or with a home you intend to keep as your habitual residence.</p>`;
  box.appendChild(el);
  if(TODAY>=mv2){for(const k of['pt','uk','sc','it']){const c=box.querySelector(`[data-k="${k}"]`);if(c)box.appendChild(c)}const ih=box.querySelector('[data-k="it"] h3');if(ih&&ih.firstChild)ih.firstChild.textContent='Italy (past) '}}
-function itV(it,Y){const mv=N(st.set.move),mv2=st.set.move2?N(st.set.move2):Infinity,a=Math.max(N(`${Y}-01-01`),mv),b=Math.min(N(`${Y}-12-31`),mv2-1),base=Math.max(0,b-a+1),spare=it.all-it.thr;
+function itV(it,Y){const mv=N(mvOf(ui.p)),mv2=st.set.move2?N(st.set.move2):Infinity,a=Math.max(N(`${Y}-01-01`),mv),b=Math.min(N(`${Y}-12-31`),mv2-1),base=Math.max(0,b-a+1),spare=it.all-it.thr;
  if(base>=it.thr)return `<div class="v ${tone(spare,10)}">${spare>=0?`Projected resident: ${spare} spare day${spare===1?'':'s'}`:`Projected short by ${-spare} day${spare===-1?'':'s'}`}</div>`;
  const room=it.thr-1-it.all;return `<div class="v ${tone(room,10)}">${room>=0?`Not an Italian residence year: ${room} day${room===1?'':'s'} below the ${it.thr}-day line`:`Over the ${it.thr}-day line by ${-room}: Italian residence risk`}</div>`}
 function render(){P.H.name=st.set.names.H||'Person 1';P.G.name=st.set.names.G||'Person 2';const p=ui.p,nm=P[p].name;
@@ -274,7 +276,7 @@ function render(){P.H.name=st.set.names.H||'Person 1';P.G.name=st.set.names.G||'
   <dl><dt>Highest point in the next 18 months</dt><dd>${s.peak} on ${F(s.pd,false)}</dd><dt>Italy stops counting from</dt><dd>${st.set.G.permit?F(N(st.set.G.permit)):'not set'}</dd></dl>
   <label class="small" for="planD">Longest Schengen trip starting on</label><div class="plan"><input type="date" id="planD" value="${esc(ui.plan)}"><span class="v" style="white-space:nowrap">${sl==null?'—':`${sl} day${sl===1?'':'s'}`}</span></div></article>`}
  $('cards').innerHTML=h;ptCard();
- $('baseLine').textContent=`Base: UK until ${F(N(st.set.move)-1)} · Italy from ${F(N(st.set.move))}`+(st.set.move2?` · Portugal from ${F(N(st.set.move2))}`:' · Portugal move date not set yet')+' (change in Settings).';
+ $('baseLine').textContent=`${P[ui.p].name}’s base: UK until ${F(N(mvOf(ui.p))-1)} · Italy from ${F(N(mvOf(ui.p)))}`+(st.set.move2?` · Portugal from ${F(N(st.set.move2))}`:' · Portugal move date not set yet')+' (change in Settings).';
  $('gridYear').innerHTML=yopts(2026,2030,ui.gy,y=>y);$('yrTitle').textContent=`Where ${nm} slept in ${ui.gy}`;
  const m=model()[p],col=c=>c==='GB'?'var(--gb)':c==='IT'?'var(--it)':SCH.includes(c)?'var(--sc)':'var(--ot)',MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];let g='';
  for(let mo=0;mo<12;mo++){g+=`<b>${MN[mo]}</b>`;const ml=new Date(Date.UTC(ui.gy,mo+1,0)).getUTCDate();
@@ -288,7 +290,7 @@ function render(){P.H.name=st.set.names.H||'Person 1';P.G.name=st.set.names.G||'
  const up=sorted.filter(t=>N(t.d)>=TODAY),past=sorted.filter(t=>N(t.d)<TODAY).reverse();
  $('tripsUp').innerHTML=`<h3 style="margin-top:22px">Current and upcoming</h3><div class="tl">${up.map(row).join('')||'<p class="mute">No upcoming trips. Add one to see how it affects your counts.</p>'}</div>`;
  $('tripsPast').innerHTML=`<h3 style="margin-top:22px">Past</h3><div class="tl">${past.map(row).join('')||'<p class="mute">None yet.</p>'}</div>`;
- $('sMove').value=st.set.move;$('sMove2').value=st.set.move2||'';$('sPermitPT').value=st.set.G.permitPT||'';$('sCy').value=st.set.cy||'';$('sPermit').value=st.set.G.permit||'';
+ $('sMoveH').value=mvOf('H');$('sMoveG').value=mvOf('G');$('sMove2').value=st.set.move2||'';$('sPermitPT').value=st.set.G.permitPT||'';$('sCy').value=st.set.cy||'';$('sPermit').value=st.set.G.permit||'';
  for(const k of['H','G'])$('ties'+k).innerHTML=`<label class="tog"><input type="checkbox" data-tie="${k}.fam"${st.set[k].fam?' checked':''}><span>Family tie: spouse or minor child is UK resident</span></label><label class="tog"><input type="checkbox" data-tie="${k}.acc"${st.set[k].acc?' checked':''}><span>Accommodation tie: UK place available 91+ days and used at least one night</span></label>`;
 if(ui.tab==='rp')renderRp();
  saveUi()}
@@ -378,8 +380,8 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='cySel'){ui.cy=+t.value;render()}if(t.id==='tySel'){ui.ty=+t.value;render()}if(t.id==='gridYear'){ui.gy=+t.value;render()}
  if(t.id==='planD'){ui.plan=t.value;render()}
  if(t.id==='rpW'){ui.rp.who=t.value;render()}if(t.id==='rpA'){ui.rp.a=t.value;render()}if(t.id==='rpB'){ui.rp.b=t.value;render()}
- if(t.id==='sMove'&&t.value){st.set.move=t.value;touch();save(1);render()}if(t.id==='pySel'){ui.py=+t.value;render()}
- if(t.id==='sMove2'){if(t.value&&t.value<=st.set.move){t.value=st.set.move2||'';return}st.set.move2=t.value;if(typeof touch==='function')touch();save(1);render()}
+ if((t.id==='sMoveH'||t.id==='sMoveG')&&t.value){const k=t.id.slice(-1);if(st.set.move2&&t.value>=st.set.move2){t.value=mvOf(k);return}st.set[k].move=t.value;touch();save(1);render()}if(t.id==='pySel'){ui.py=+t.value;render()}
+ if(t.id==='sMove2'){if(t.value&&(t.value<=mvOf('H')||t.value<=mvOf('G'))){t.value=st.set.move2||'';return}st.set.move2=t.value;if(typeof touch==='function')touch();save(1);render()}
  if(t.id==='sPermitPT'){st.set.G.permitPT=t.value;if(typeof touch==='function')touch();save(1);render()}
  if(t.id==='sCy'){st.set.cy=t.value;touch();save(1);render()}if(t.id==='sPermit'){st.set.G.permit=t.value;touch();save(1);render()}
  if(t.id==='nH'||t.id==='nG'){st.set.names[t.id[1]]=t.value.trim();touch();save(1);render()}
