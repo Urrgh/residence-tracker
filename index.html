@@ -338,7 +338,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(act==='copyRp'){const tx=rpText();try{navigator.clipboard.writeText(tx).then(()=>$('rpMsg').textContent='Report copied. Paste it into an email or note.',()=>$('rpMsg').textContent='Copy was blocked by this view.')}catch(_){$('rpMsg').textContent='Copy was blocked by this view.'}}
  if(act==='saveNext')saveForm(true);
  if(act==='sync')sync(true);
- if(act==='ghSave'){gh.repo=($('gRepo').value.trim()||$('gRepo').placeholder).replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');const tk=$('gTok').value.trim();if(tk)gh.token=tk;saveGh();sync(true)}
+ if(act==='ghSave'){gh.repo=($('gRepo').value.trim()||$('gRepo').placeholder).replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');const tk=$('gTok').value.trim();if(tk)gh.token=tk.replace(/[^\x21-\x7e]/g,'');saveGh();sync(true)}
  if(act==='ghOff'){gh={};saveGh();$('gRepo').value='';$('gTok').value='';setSync('Sync is off on this phone')}
  if(act==='new')openForm(null);if(act==='newJ')openForm(null,1);
  if(act==='cancel')closeForm();
@@ -386,17 +386,17 @@ async function sync(manual){if(!gh.repo||!gh.token){if(manual){ui.tab='se';rende
  if(busy){again=true;return}busy=true;setSync('Syncing…');
  const url=`https://api.github.com/repos/${gh.repo}/contents/trips.json`,hd={Authorization:'Bearer '+gh.token,Accept:'application/vnd.github+json'};
  try{let done=false;for(let n=0;n<3&&!done;n++){let sha,rt='',remote={trips:[],del:{},set:{u:0}};
-   const r=await fetch(url,{headers:hd,cache:'no-store'});
+   const r=await fetch(url+'?nocache='+Date.now(),{headers:hd});
    if(r.status===200){const j=await r.json();sha=j.sha;rt=b64d(j.content);try{remote=JSON.parse(rt)}catch(e){throw new Error('the file in the repository is damaged')}}
    else if(r.status!==404)throw new Error(r.status===401?'GitHub refused the token':r.status===403?'the token can’t reach that repository':`GitHub replied ${r.status}`);
-   else{const rr=await fetch(`https://api.github.com/repos/${gh.repo}`,{headers:hd,cache:'no-store'});if(!rr.ok)throw new Error('repository not found, or the token can’t see it')}
+   else{const rr=await fetch(`https://api.github.com/repos/${gh.repo}?nocache=${Date.now()}`,{headers:hd});if(!rr.ok)throw new Error('repository not found, or the token can’t see it')}
    const m=merge(st,remote),out=JSON.stringify(m);st=m;save();render();
    if(rt===out){done=true;break}
    const pu=await fetch(url,{method:'PUT',headers:{...hd,'Content-Type':'application/json'},body:JSON.stringify({message:'Update trips',content:b64e(out),...(sha?{sha}:{})})});
    if(pu.ok)done=true;else if(pu.status!==409&&pu.status!==422)throw new Error(pu.status===403||pu.status===404?'the token can read but not write; give it Contents: read and write':`GitHub replied ${pu.status}`)}
   if(!done)throw new Error('both phones saved at once; tap Sync again');
   gh.last=Date.now();saveGh();setSync('Synced '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))}
- catch(e){setSync('Sync failed: '+e.message)}finally{busy=false;if(again){again=false;sync(false)}}}
+ catch(e){setSync('Sync failed: '+(e instanceof TypeError?'couldn’t reach GitHub. Check your connection, and turn off any content blocker or VPN for this site':e.message))}finally{busy=false;if(again){again=false;sync(false)}}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync(false)});
 
 const dRepo=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]+'/residence-data':'';$('gRepo').value=gh.repo||dRepo;if(gh.token)$('gTok').placeholder='Saved on this phone';
