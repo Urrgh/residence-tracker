@@ -338,7 +338,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(act==='copyRp'){const tx=rpText();try{navigator.clipboard.writeText(tx).then(()=>$('rpMsg').textContent='Report copied. Paste it into an email or note.',()=>$('rpMsg').textContent='Copy was blocked by this view.')}catch(_){$('rpMsg').textContent='Copy was blocked by this view.'}}
  if(act==='saveNext')saveForm(true);
  if(act==='sync')sync(true);
- if(act==='ghSave'){gh.repo=$('gRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');const tk=$('gTok').value.trim();if(tk)gh.token=tk;saveGh();sync(true)}
+ if(act==='ghSave'){gh.repo=($('gRepo').value.trim()||$('gRepo').placeholder).replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');const tk=$('gTok').value.trim();if(tk)gh.token=tk;saveGh();sync(true)}
  if(act==='ghOff'){gh={};saveGh();$('gRepo').value='';$('gTok').value='';setSync('Sync is off on this phone')}
  if(act==='new')openForm(null);if(act==='newJ')openForm(null,1);
  if(act==='cancel')closeForm();
@@ -382,7 +382,7 @@ function merge(a,b){const del={...(a.del||{})};for(const[k,v]of Object.entries(b
 function setSync(t){$('syncS').textContent=t;const g=$('gMsg');if(g)g.textContent=t}
 let busy=false,again=false,qT=null;
 function queueSync(){if(!gh.repo||!gh.token)return;clearTimeout(qT);qT=setTimeout(()=>sync(false),1200)}
-async function sync(manual){if(!gh.repo||!gh.token){if(manual){ui.tab='se';render();setSync('Set up sync first')}return}
+async function sync(manual){if(!gh.repo||!gh.token){if(manual){ui.tab='se';render();setSync(!gh.repo?'Type the data repository in the first box, e.g. Urrgh/residence-data':'Paste your token into the Access token box, then tap Save and sync')}return}
  if(busy){again=true;return}busy=true;setSync('Syncing…');
  const url=`https://api.github.com/repos/${gh.repo}/contents/trips.json`,hd={Authorization:'Bearer '+gh.token,Accept:'application/vnd.github+json'};
  try{let done=false;for(let n=0;n<3&&!done;n++){let sha,rt='',remote={trips:[],del:{},set:{u:0}};
@@ -399,7 +399,7 @@ async function sync(manual){if(!gh.repo||!gh.token){if(manual){ui.tab='se';rende
  catch(e){setSync('Sync failed: '+e.message)}finally{busy=false;if(again){again=false;sync(false)}}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync(false)});
 
-$('gRepo').value=gh.repo||'';if(gh.token)$('gTok').placeholder='Saved on this phone';
+const dRepo=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]+'/residence-data':'';$('gRepo').value=gh.repo||dRepo;if(gh.token)$('gTok').placeholder='Saved on this phone';
 render();setSync(gh.repo&&gh.token?'Sync':'Sync off');sync(false);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
